@@ -979,6 +979,33 @@ editor.addEventListener("input", (e) => {
   insertUndoable("<hr><div data-caret><br></div>");
 });
 
+// ---------- markdown-style list shortcuts ----------
+// Typing "1. " (any number) or "- " / "* " at the start of a line turns it into a list.
+editor.addEventListener("input", (e) => {
+  if (e.inputType !== "insertText" || (e.data !== " " && e.data !== " ")) return;
+  const sel = getSelection();
+  if (!sel.isCollapsed) return;
+  const t = sel.anchorNode;
+  if (!t || t.nodeType !== 3) return;
+  const before = t.data.slice(0, sel.anchorOffset);
+  const m = before.match(/^(\d+)\.[  ]$|^[-*][  ]$/);
+  if (!m) return;
+  const prev = t.previousSibling;
+  if (prev && !(prev.nodeType === 1 && (prev.tagName === "BR" || LINE_BLOCKS.test(prev.tagName)))) return; // must be line start
+  const p = t.parentElement;
+  if (p !== editor && !/^(DIV|P)$/.test(p.tagName)) return; // not inside lists, code, bold, etc.
+  sel.setBaseAndExtent(t, 0, t, before.length);
+  document.execCommand("delete"); // through execCommand so Ctrl+Z restores the typed text
+  document.execCommand(m[1] ? "insertOrderedList" : "insertUnorderedList");
+  if (m[1] && m[1] !== "1") {
+    const n = getSelection().anchorNode;
+    const ol = n && (n.nodeType === 1 ? n : n.parentElement).closest("ol");
+    if (ol) ol.start = parseInt(m[1], 10);
+  }
+  scheduleSave();
+  updateToolbarState();
+});
+
 // ---------- new checklist items start unchecked ----------
 // Enter in a checked item clones its "done" class; clear it on the new (empty) item.
 editor.addEventListener("input", (e) => {
